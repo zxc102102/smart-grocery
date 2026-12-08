@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#059669">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>סל חכם - ניהול מחירי מכולת</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css">
+<style>
+  body{font-family:'Heebo',system-ui,sans-serif;background:#F4F6F9;color:#0F172A;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+  input,select,textarea{font-size:16px}
+  .tabular-nums{font-variant-numeric:tabular-nums}
+  .panel{display:none}.panel.active{display:block}
+  .safe-top{padding-top:max(12px,env(safe-area-inset-top))}
+  .safe-bottom{padding-bottom:max(20px,env(safe-area-inset-bottom))}
+  .sheet-in{animation:up .22s cubic-bezier(.16,1,.3,1)}
+  @keyframes up{from{transform:translateY(100%)}to{transform:none}}
+</style>
+</head>
+<body class="flex justify-center">
+<div class="w-full max-w-[430px] min-h-dvh flex flex-col bg-[#F4F6F9] relative">
+
+<header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 safe-top">
+  <div class="px-3.5 pb-2.5 flex items-center gap-2.5">
+    <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+    </div>
+    <div class="min-w-0">
+      <h1 class="text-[15px] font-extrabold leading-tight truncate">סל חכם - ניהול מחירי מכולת</h1>
+      <p class="text-[11px] text-slate-500 truncate">תמחור לפי עסק ואומדן קנייה חי</p>
+    </div>
+  </div>
+  <nav class="px-3.5 pb-3">
+    <div class="bg-slate-100 p-1 rounded-2xl grid grid-cols-3 gap-1 border border-slate-200/70">
+      <button data-tab="list" class="tab min-h-[42px] rounded-xl text-xs">רשימת קניות</button>
+      <button data-tab="receipt" class="tab min-h-[42px] rounded-xl text-xs">סריקת חשבונית</button>
+      <button data-tab="catalog" class="tab min-h-[42px] rounded-xl text-xs">מאגר וגיבוי</button>
+    </div>
+  </nav>
+</header>
+
+<main class="px-3.5 pt-4 pb-10">
+
+<!-- ===== טאב 1: רשימת קניות ===== -->
+<section id="panel-list" class="panel active space-y-3.5">
+  <div class="bg-gradient-to-l from-emerald-600 to-emerald-500 text-white rounded-2xl p-4 shadow-md">
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <div id="est-sub" class="text-emerald-100 text-xs font-semibold mb-0.5"></div>
+        <div id="total" class="text-3xl font-extrabold tabular-nums tracking-tight">₪0.00</div>
+      </div>
+      <button id="btn-reset" class="min-h-[38px] bg-white/15 active:scale-95 text-xs font-bold px-3 py-1.5 rounded-xl shrink-0">איפוס רשימה</button>
+    </div>
+    <div class="mt-3 pt-2.5 border-t border-white/20 flex items-center justify-between gap-2 text-xs">
+      <span>סומנו: <b id="cnt-done" class="tabular-nums">0</b> מתוך <b id="cnt-total" class="tabular-nums">0</b></span>
+      <span id="in-cart" class="bg-emerald-700/50 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold tabular-nums">בעגלה: ₪0.00</span>
+    </div>
+  </div>
+
+  <div class="bg-white border-2 border-indigo-200 rounded-2xl p-3 space-y-1.5">
+    <div class="flex items-center justify-between gap-2">
+      <label for="store" class="text-xs font-extrabold text-indigo-950">שם העסק / יעד קנייה:</label>
+      <span id="match" class="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md tabular-nums"></span>
+    </div>
+    <select id="store" class="w-full min-h-[42px] bg-slate-50 border border-slate-200 focus:border-indigo-500 rounded-xl px-3 text-xs font-extrabold outline-none"></select>
+  </div>
+
+  <div class="relative">
+    <div class="flex items-stretch gap-2">
+      <input id="q" type="text" placeholder="חפש מוצר מהמאגר..." autocomplete="off" class="flex-1 min-w-0 min-h-[46px] bg-white border border-slate-200 focus:border-emerald-500 rounded-2xl px-4 text-sm outline-none shadow-sm">
+      <button id="btn-add-toggle" class="min-h-[46px] bg-emerald-600 active:scale-95 text-white rounded-2xl px-4 text-sm font-extrabold shrink-0">הוסף</button>
+    </div>
+    <div id="dropdown" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-2xl shadow-xl max-h-64 overflow-y-auto divide-y divide-slate-100 z-30"></div>
+  </div>
+
+  <div id="quick" class="hidden bg-white border border-emerald-200 rounded-2xl p-3.5 space-y-2.5">
+    <div class="flex items-center justify-between text-xs font-extrabold text-emerald-800">
+      <span>הוספת פריט לעסק: <b id="quick-store"></b></span>
+      <button id="quick-close" class="text-slate-400 px-1.5">סגור</button>
+    </div>
+    <input id="qi-name" type="text" placeholder="שם מוצר (חובה)" class="w-full min-h-[42px] bg-slate-50 border border-slate-200 rounded-xl px-3 text-sm outline-none">
+    <div class="grid grid-cols-3 gap-2">
+      <input id="qi-price" type="number" step="0.1" placeholder="מחיר ₪" class="min-h-[42px] bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-sm tabular-nums outline-none">
+      <input id="qi-qty" type="number" min="1" value="1" placeholder="כמות" class="min-h-[42px] bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-sm tabular-nums outline-none">
+      <input id="qi-sku" type="text" placeholder="ברקוד (אופ')" class="min-h-[42px] bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-sm tabular-nums outline-none">
+    </div>
+    <div class="flex items-center justify-between gap-2">
+      <label class="flex items-center gap-2 text-xs font-semibold min-h-[36px]"><input id="qi-save" type="checkbox" checked class="w-4 h-4 accent-emerald-600"> שמור גם במאגר הקבוע</label>
+      <button id="qi-submit" class="bg-emerald-600 text-white text-xs font-extrabold px-4 py-2 rounded-xl">הוסף לרשימה</button>
+    </div>
+  </div>
+
+  <div class="flex items-center justify-between">
+    <h2 class="text-xs font-bold text-slate-500">פריטים ברשימה הפעילה</h2>
+    <span class="text-[11px] text-slate-400">הקש על מחיר לעריכה</span>
+  </div>
+  <div id="list" class="space-y-2.5"></div>
+</section>
+
+<!-- ===== טאב 2: סריקת חשבונית ===== -->
+<section id="panel-receipt" class="panel space-y-4">
+  <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3.5">
+    <h2 class="text-sm font-extrabold">שלב 1: צילום ושיתוף ל-Gemini</h2>
+    <p class="text-xs text-slate-600 leading-relaxed">צלם את החשבונית ושתף עם Gemini. הפרומפט מחלץ את שם העסק, התאריך והמוצרים לבלוק קוד להעתקה.</p>
+    <label class="w-full min-h-[48px] bg-blue-600 active:scale-[0.98] text-white font-extrabold text-sm rounded-2xl flex items-center justify-center cursor-pointer">
+      📷 צלם או בחר תמונה
+      <input id="file" type="file" accept="image/*" capture="environment" class="hidden">
+    </label>
+    <div id="preview" class="hidden space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[11px] font-extrabold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">תמונת החשבונית מוכנה</span>
+        <button id="retake" class="text-[11px] font-bold text-slate-500 underline">נקה תמונה</button>
+      </div>
+      <img id="img" alt="תצוגה מקדימה של חשבונית" class="w-full max-h-56 object-contain rounded-xl border border-slate-200 bg-white">
+      <button id="btn-share" class="w-full min-h-[48px] bg-emerald-600 active:scale-[0.98] text-white font-extrabold text-sm rounded-2xl shadow-md shadow-emerald-600/20">📤 שתף תמונה + פרומפט ל-Gemini</button>
+    </div>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="text-sm font-extrabold">שלב 2: הדבקת פלט מ-Gemini</h2>
+      <button id="clear-paste" class="text-[11px] font-bold text-slate-500 underline">נקה תיבה</button>
+    </div>
+    <textarea id="paste" rows="5" dir="ltr" placeholder="עסק: שם העסק | תאריך: 2026-12-07&#10;ברקוד | שם מוצר | מחיר" class="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl p-3 text-xs font-mono outline-none resize-none"></textarea>
+    <button id="btn-paste" class="w-full min-h-[48px] bg-slate-900 active:scale-[0.98] text-white font-extrabold text-sm rounded-2xl">📋 הדבק והצג</button>
+  </div>
+
+  <div id="review" class="hidden bg-white border-2 border-indigo-200 rounded-2xl p-4 shadow-md space-y-3.5">
+    <div class="flex items-center justify-between gap-2">
+      <span class="text-[10px] font-extrabold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md">שלב 3: בדיקה ותיקון לפני שמירה</span>
+      <span id="rev-count" class="text-[11px] font-bold bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-full tabular-nums"></span>
+    </div>
+    <div class="grid grid-cols-3 gap-2">
+      <div class="col-span-2">
+        <label for="rev-store" class="block text-[10px] font-bold text-slate-500 mb-0.5">שם העסק (ניתן לעריכה)</label>
+        <input id="rev-store" type="text" class="w-full min-h-[38px] bg-slate-50 border border-slate-200 focus:border-indigo-500 rounded-xl px-2.5 text-xs font-extrabold outline-none">
+      </div>
+      <div>
+        <div class="block text-[10px] font-bold text-slate-500 mb-0.5">תאריך</div>
+        <div id="rev-date" class="min-h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-2 flex items-center justify-center text-[11px] font-semibold text-slate-600 tabular-nums"></div>
+      </div>
+    </div>
+    <div id="rev-items" class="space-y-2.5"></div>
+    <button id="btn-commit" class="w-full min-h-[50px] bg-emerald-600 active:scale-[0.98] text-white font-extrabold text-sm rounded-2xl shadow-md shadow-emerald-600/20">✅ הוסף למאגר</button>
+    <p class="text-[11px] text-slate-400 text-center">הפריטים יישמרו תחת העסק שבשדה למעלה, והמסך יתאפס לחשבונית הבאה</p>
+  </div>
+</section>
+
+<!-- ===== טאב 3: מאגר וגיבוי ===== -->
+<section id="panel-catalog" class="panel space-y-4">
+  <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+    <div class="flex items-center justify-between gap-2">
+      <div>
+        <h2 class="text-sm font-extrabold">ניהול מאגר וגיבוי מקומי</h2>
+        <p class="text-[11px] text-slate-500">גיבוי אחרון: <b id="last-backup" class="text-slate-700">—</b></p>
+      </div>
+      <span class="text-[11px] font-bold bg-slate-100 px-2.5 py-1 rounded-lg tabular-nums"><span id="db-count">0</span> מוצרים</span>
+    </div>
+    <button id="cat-toggle" class="w-full min-h-[46px] bg-emerald-600 active:scale-[0.98] text-white text-sm font-extrabold rounded-xl">+ הוסף מוצר למאגר</button>
+
+    <div id="cat-form" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+      <label class="block text-[11px] font-bold text-slate-700">שם העסק / חנות
+        <input id="cat-store" type="text" list="stores-dl" placeholder="למשל: רמי לוי" class="mt-1 w-full min-h-[42px] bg-white border border-slate-200 rounded-xl px-3 text-sm outline-none">
+      </label>
+      <datalist id="stores-dl"></datalist>
+      <label class="block text-[11px] font-bold text-slate-700">מק"ט / ברקוד (אופציונלי)
+        <input id="cat-sku" type="text" class="mt-1 w-full min-h-[42px] bg-white border border-slate-200 rounded-xl px-3 text-sm tabular-nums outline-none">
+      </label>
+      <label class="block text-[11px] font-bold text-slate-700">שם מוצר (חובה)
+        <input id="cat-name" type="text" class="mt-1 w-full min-h-[42px] bg-white border border-slate-200 rounded-xl px-3 text-sm outline-none">
+      </label>
+      <label class="block text-[11px] font-bold text-slate-700">מחיר ליחידה ₪ (חובה)
+        <input id="cat-price" type="number" step="0.1" class="mt-1 w-full min-h-[42px] bg-white border border-slate-200 rounded-xl px-3 text-sm tabular-nums outline-none">
+      </label>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="cat-cancel" class="min-h-[44px] bg-white border border-slate-200 text-xs font-extrabold rounded-xl">ביטול</button>
+        <button id="cat-save" class="min-h-[44px] bg-slate-900 text-white text-xs font-extrabold rounded-xl">שמור במאגר</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2.5">
+      <button id="exp" class="min-h-[44px] bg-slate-100 active:scale-95 text-xs font-extrabold rounded-xl border border-slate-200">ייצוא גיבוי JSON</button>
+      <button id="imp-btn" class="min-h-[44px] bg-slate-100 active:scale-95 text-xs font-extrabold rounded-xl border border-slate-200">שחזור מקובץ JSON</button>
+      <input id="imp" type="file" accept=".json" class="hidden">
+    </div>
+  </div>
+
+  <input id="cat-search" type="text" placeholder="סנן לפי שם מוצר, ברקוד או עסק..." class="w-full min-h-[44px] bg-white border border-slate-200 rounded-2xl px-4 text-sm outline-none shadow-sm">
+  <div id="cat-list" class="space-y-2.5"></div>
+</section>
+
+</main>
+</div>
+
+<!-- עריכת מחיר יחידה -->
+<div id="modal-price" class="hidden fixed inset-0 bg-slate-900/45 z-50 flex items-end justify-center">
+  <div class="sheet-in bg-white w-full max-w-[430px] rounded-t-3xl p-5 safe-bottom space-y-4">
+    <div class="flex items-start justify-between border-b border-slate-100 pb-3">
+      <div><h3 class="text-base font-extrabold">עריכת מחיר יחידה</h3><p id="price-name" class="text-xs text-slate-500"></p></div>
+      <button data-close="modal-price" class="text-slate-500 text-lg px-2">✕</button>
+    </div>
+    <div>
+      <label class="block text-xs font-bold text-slate-700 mb-1">מחיר מעודכן (₪)</label>
+      <input id="price-val" type="number" step="0.1" class="w-full min-h-[46px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 text-lg font-extrabold tabular-nums outline-none">
+    </div>
+    <label id="price-upd-wrap" class="flex items-center gap-2.5 text-xs font-semibold min-h-[36px]">
+      <input id="price-upd" type="checkbox" checked class="w-4 h-4 accent-emerald-600"> <span id="price-upd-label"></span>
+    </label>
+    <button id="price-save" class="w-full min-h-[46px] bg-emerald-600 text-white font-bold text-sm rounded-xl">עדכן מחיר</button>
+  </div>
+</div>
+
+<!-- תיקון שורה בחשבונית -->
+<div id="modal-row" class="hidden fixed inset-0 bg-slate-900/45 z-50 flex items-end justify-center">
+  <div class="sheet-in bg-white w-full max-w-[430px] rounded-t-3xl p-5 safe-bottom space-y-4">
+    <div class="flex items-start justify-between border-b border-slate-100 pb-3">
+      <div><h3 class="text-base font-extrabold">תיקון שורה בחשבונית</h3><p class="text-xs text-slate-500">תקן פרטים לפני הוספה למאגר</p></div>
+      <button data-close="modal-row" class="text-slate-500 text-lg px-2">✕</button>
+    </div>
+    <div>
+      <label class="block text-xs font-bold text-slate-700 mb-1">שם מוצר</label>
+      <input id="row-name" type="text" class="w-full min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl px-3 text-sm font-bold outline-none">
+    </div>
+    <div class="grid grid-cols-2 gap-2.5">
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">מחיר (₪)</label>
+        <input id="row-price" type="number" step="0.1" class="w-full min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl px-3 text-sm font-extrabold tabular-nums outline-none">
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">מק"ט / ברקוד</label>
+        <input id="row-sku" type="text" class="w-full min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl px-3 text-sm tabular-nums outline-none">
+      </div>
+    </div>
+    <button id="row-save" class="w-full min-h-[46px] bg-indigo-600 text-white font-bold text-sm rounded-xl">שמור תיקון בשורה</button>
+  </div>
+</div>
+
+<!-- שיתוף ל-Gemini (גיבוי כשאין תמיכה בשיתוף קבצים) -->
+<div id="sheet" class="hidden fixed inset-0 bg-slate-900/55 z-50 flex items-end justify-center">
+  <div class="sheet-in bg-white w-full max-w-[430px] rounded-t-3xl p-5 safe-bottom space-y-4">
+    <div class="flex items-start justify-between border-b border-slate-100 pb-3">
+      <div>
+        <h3 class="text-base font-extrabold">שיתוף ל-Gemini</h3>
+        <p class="text-[11px] text-slate-500">הדפדפן לא תומך בשיתוף קבצים. העתק את הפרומפט וצרף את התמונה ידנית</p>
+      </div>
+      <button data-close="sheet" class="text-slate-500 text-lg px-2">✕</button>
+    </div>
+    <p id="prompt-box" class="whitespace-pre-wrap text-[12px] bg-slate-100 border border-slate-200 rounded-xl p-3 leading-relaxed"></p>
+    <button id="copy-prompt" class="w-full min-h-[46px] bg-emerald-600 text-white font-bold text-sm rounded-xl">העתק פרומפט</button>
+    <a href="https://gemini.google.com/app" target="_blank" rel="noopener" class="block text-center text-sm font-bold text-indigo-700 py-2">פתח את Gemini</a>
+  </div>
+</div>
+
+<div id="toasts" class="pointer-events-none fixed bottom-6 left-4 right-4 max-w-[402px] mx-auto z-[60] flex flex-col items-center gap-2"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const KEY = 'smartGroceryIL.v1';
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const money = n => '₪' + Number(n || 0).toFixed(2);
+  const today = () => new Date().toISOString().slice(0, 10);
+  const uid = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const parsePrice = v => { const n = parseFloat(String(v ?? '').replace(',', '.').replace(/[^\d.]/g, '')); return isNaN(n) ? NaN : n; };
+  const PROMPT = 'חלץ מהחשבונית את שם העסק, התאריך ואת כל המוצרים עם המחירים. החזר אך ורק בלוק קוד אחד במבנה הבא:\nעסק: <שם העסק או "לא צוין"> | תאריך: <YYYY-MM-DD>\n<ברקוד/מק"ט או ריק> | <שם מוצר> | <מחיר ליחידה>';
+
+  const P = (id, sku, name, ...pr) => ({ id, sku, name, storePrices: Object.fromEntries(pr.map(([s, p, d]) => [s, { price: p, date: d }])) });
+  const SEED_CATALOG = [
+    P('p1', '7290000123456', 'חלב תנובה 3% 1 ליטר', ['מכולת השכונה', 7.5, '2026-12-01'], ['רמי לוי', 6.4, '2026-12-04'], ['שופרסל שלי', 7.1, '2026-12-05']),
+    P('p2', '', 'לחם אחיד פרוס', ['מכולת השכונה', 8.2, '2026-12-01'], ['רמי לוי', 7.4, '2026-12-04']),
+    P('p3', '7290004125004', "ביצים L 12 יח'", ['מכולת השכונה', 16.5, '2026-12-02'], ['רמי לוי', 13.9, '2026-12-04'], ['שופרסל שלי', 14.9, '2026-12-05']),
+    P('p4', '7290000046020', "קוטג' תנובה 5%", ['מכולת השכונה', 7.2, '2026-12-02'], ['רמי לוי', 5.8, '2026-12-04'], ['שופרסל שלי', 6.5, '2026-12-05']),
+    P('p5', '', 'עגבניות שרי מארז', ['רמי לוי', 8.9, '2026-12-04'], ['שופרסל שלי', 10.9, '2026-12-06']),
+    P('p6', '2045', 'חזה עוף טרי 1 ק"ג', ['רמי לוי', 32.9, '2026-12-04'], ['שופרסל שלי', 38.9, '2026-12-01']),
+    P('p7', '7290000511207', 'טונה סטארקיסט בשמן', ['מכולת השכונה', 27.9, '2026-11-28'], ['רמי לוי', 22.9, '2026-12-03']),
+    P('p8', '7290000048109', 'גבינה צהובה עמק 28%', ['שופרסל שלי', 15.9, '2026-12-02'], ['רמי לוי', 13.5, '2026-12-04']),
+    P('p9', '7290000180427', 'שמן קנולה 1 ליטר', ['מכולת השכונה', 13.5, '2026-11-29'], ['רמי לוי', 10.9, '2026-12-04']),
+    P('p10', '7290000621043', 'חומוס צבר 400 גרם', ['מכולת השכונה', 14, '2026-12-01'], ['רמי לוי', 11.5, '2026-12-04'], ['שופרסל שלי', 12.9, '2026-12-05'])
+  ];
+  const SEED_LIST = [
+    { id: 's1', catalogId: 'p1', sku: '7290000123456', name: 'חלב תנובה 3% 1 ליטר', manualPrice: null, qty: 2, checked: false },
+    { id: 's2', catalogId: 'p2', sku: '', name: 'לחם אחיד פרוס', manualPrice: null, qty: 1, checked: true },
+    { id: 's3', catalogId: 'p3', sku: '7290004125004', name: "ביצים L 12 יח'", manualPrice: null, qty: 1, checked: false },
+    { id: 's4', catalogId: 'p5', sku: '', name: 'עגבניות שרי מארז', manualPrice: null, qty: 1, checked: false }
+  ];
+
+  // ===== אחסון מקומי =====
+  let S = (() => {
+    try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.catalog)) return d; } catch (e) {}
+    return { catalog: SEED_CATALOG, list: SEED_LIST, activeStore: 'כללי', lastBackup: '' };
+  })();
+  let receiptFile = null, pending = null, editId = null, editRowId = null;
+
+  function persist() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); }
+    catch (e) { toast('לא ניתן לשמור מקומית (האחסון מלא)', 'error'); }
+  }
+  function refresh() { renderStores(); renderList(); renderCatalog(); persist(); }
+
+  // ===== לוגיקת מחירים לפי עסק =====
+  const stores = () => [...new Set(['מכולת השכונה', 'רמי לוי', 'שופרסל שלי',
+    ...S.catalog.flatMap(c => Object.keys(c.storePrices || {}))])].filter(s => s && s !== 'כללי');
+  const findCat = (sku, name) => (sku && S.catalog.find(c => c.sku === sku)) || S.catalog.find(c => c.name.trim() === name.trim());
+  const setPrice = (c, store, price, date = today()) => { c.storePrices = c.storePrices || {}; c.storePrices[store] = { price, date }; };
+
+  function resolve(item, store) {
+    if (item.manualPrice != null) return { price: item.manualPrice, fb: false, src: store };
+    const c = S.catalog.find(x => x.id === item.catalogId) || findCat(item.sku, item.name);
+    const sp = c?.storePrices || {};
+    const ents = Object.entries(sp);
+    if (!ents.length) return { price: 0, fb: true, src: 'ללא מחיר' };
+    if (store !== 'כללי') {
+      if (sp[store]) return { price: sp[store].price, fb: false, src: store };
+      return { price: ents[0][1].price, fb: true, src: ents[0][0] };
+    }
+    const max = ents.reduce((a, b) => (b[1].price > a[1].price ? b : a));
+    return { price: max[1].price, fb: false, src: max[0] };
+  }
+
+  // ===== ניווט לשוניות =====
+  function showTab(t) {
+    document.querySelectorAll('.tab').forEach(b => {
+      const on = b.dataset.tab === t;
+      b.className = 'tab min-h-[42px] rounded-xl text-xs ' + (on ? 'bg-white text-emerald-700 shadow-sm font-extrabold' : 'text-slate-600 font-semibold');
+    });
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + t));
+  }
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+  // ===== טאב 1: רשימה =====
+  function renderStores() {
+    const st = stores();
+    if (S.activeStore !== 'כללי' && !st.includes(S.activeStore)) S.activeStore = 'כללי';
+    $('store').innerHTML = '<option value="כללי">כללי (כל העסקים)</option>' + st.map(s => `<option>${esc(s)}</option>`).join('');
+    $('store').value = S.activeStore;
+    $('stores-dl').innerHTML = st.map(s => `<option value="${esc(s)}">`).join('');
+    $('quick-store').textContent = S.activeStore;
+  }
+
+  $('store').onchange = e => {
+    S.activeStore = e.target.value;
+    S.list.forEach(i => i.manualPrice = null);
+    $('q').value = '';
+    $('dropdown').classList.add('hidden');
+    toast(`התמחור הותאם לעסק: ${S.activeStore}`, 'indigo');
+    refresh();
+  };
+
+  function renderList() {
+    const st = S.activeStore;
+    let total = 0, cart = 0, done = 0, ok = 0;
+    const rows = S.list.map(it => {
+      const r = resolve(it, st), sub = r.price * it.qty;
+      total += sub;
+      if (!r.fb) ok++;
+      if (it.checked) { cart += sub; done++; }
+      return { it, r, sub };
+    });
+    $('est-sub').textContent = `אומדן קנייה לעסק הנבחר (${st})`;
+    $('total').textContent = money(total);
+    $('cnt-done').textContent = done;
+    $('cnt-total').textContent = S.list.length;
+    $('in-cart').textContent = 'בעגלה: ' + money(cart);
+    $('match').textContent = st === 'כללי' ? 'כל העסקים' : `${ok}/${S.list.length} מתומחרים`;
+
+    if (!rows.length) {
+      $('list').innerHTML = '<div class="bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center text-xs text-slate-400">רשימת הקניות ריקה. חפש מוצר מהמאגר או לחץ "הוסף"</div>';
+      return;
+    }
+    rows.sort((a, b) => Number(a.it.checked) - Number(b.it.checked));
+    $('list').innerHTML = rows.map(({ it, r, sub }) => {
+      let badge;
+      if (st === 'כללי') badge = `<span class="text-[10px] text-slate-400">(${esc(r.src)})</span>`;
+      else if (r.fb) badge = `<span class="text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded">${r.price > 0 ? 'משוער מעסק אחר (' + esc(r.src) + ')' : 'ללא מחיר בעסק זה'}</span>`;
+      else badge = '<span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded">מחיר מאושר</span>';
+      return `<div class="bg-white border rounded-2xl p-3 flex items-center gap-2 ${it.checked ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200'}">
+        <button data-act="chk" data-id="${it.id}" class="w-8 h-8 rounded-xl border-2 shrink-0 flex items-center justify-center text-sm font-bold ${it.checked ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300'}">${it.checked ? '✓' : ''}</button>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-bold truncate ${it.checked ? 'line-through text-slate-400' : ''}">${esc(it.name)}</p>
+          <div class="flex flex-wrap items-center gap-1.5 mt-1">
+            <button data-act="price" data-id="${it.id}" class="text-[11px] font-semibold text-slate-600 bg-slate-100 hover:bg-emerald-50 px-2 py-0.5 rounded-lg tabular-nums">${money(r.price)} ✎</button>
+            <span class="text-xs font-extrabold text-emerald-700 tabular-nums">סה"כ: ${money(sub)}</span>${badge}
+          </div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <div class="flex items-center bg-slate-100 rounded-xl p-0.5">
+            <button data-act="dec" data-id="${it.id}" class="w-8 h-8 rounded-lg bg-white font-bold">−</button>
+            <span class="w-6 text-center text-xs font-extrabold tabular-nums">${it.qty}</span>
+            <button data-act="inc" data-id="${it.id}" class="w-8 h-8 rounded-lg bg-white font-bold text-emerald-700">+</button>
+          </div>
+          <button data-act="del" data-id="${it.id}" class="w-8 h-8 text-slate-400 hover:text-rose-600" title="הסר">🗑</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  $('list').onclick = e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const it = S.list.find(i => i.id === b.dataset.id);
+    if (!it) return;
+    const a = b.dataset.act;
+    if (a === 'price') {
+      editId = it.id;
+      const r = resolve(it, S.activeStore);
+      $('price-name').textContent = `${it.name} (${S.activeStore})`;
+      $('price-val').value = r.price.toFixed(2);
+      $('price-upd').checked = true;
+      $('price-upd-wrap').classList.toggle('hidden', S.activeStore === 'כללי');
+      $('price-upd-label').textContent = `עדכן במאגר תחת "${S.activeStore}"`;
+      $('modal-price').classList.remove('hidden');
+      return;
+    }
+    if (a === 'chk') it.checked = !it.checked;
+    else if (a === 'inc') it.qty++;
+    else if (a === 'dec') { if (it.qty > 1) it.qty--; else S.list = S.list.filter(i => i !== it); }
+    else if (a === 'del') S.list = S.list.filter(i => i !== it);
+    refresh();
+  };
+
+  $('btn-reset').onclick = () => {
+    if (!S.list.length) return toast('הרשימה כבר ריקה', 'neutral');
+    S.list = []; refresh(); toast('רשימת הקניות אופסה', 'success');
+  };
+
+  $('price-save').onclick = () => {
+    const v = parsePrice($('price-val').value);
+    if (isNaN(v) || v < 0) return toast('נא להזין מחיר תקין', 'error');
+    const it = S.list.find(i => i.id === editId);
+    if (!it) return;
+    const c = S.activeStore !== 'כללי' && $('price-upd').checked && S.catalog.find(x => x.id === it.catalogId);
+    if (c) { setPrice(c, S.activeStore, v); it.manualPrice = null; }
+    else it.manualPrice = v;
+    $('modal-price').classList.add('hidden');
+    refresh(); toast('המחיר עודכן', 'success');
+  };
+
+  // ----- חיפוש והוספה -----
+  function showDD() {
+    const raw = $('q').value.trim(), t = raw.toLowerCase(), dd = $('dropdown');
+    if (!t) { dd.classList.add('hidden'); return; }
+    let m = S.catalog.filter(p => p.name.toLowerCase().includes(t) || (p.sku && p.sku.includes(t)));
+    if (S.activeStore !== 'כללי') m.sort((a, b) => Number(!!b.storePrices?.[S.activeStore]) - Number(!!a.storePrices?.[S.activeStore]));
+    dd.innerHTML = m.length ? m.slice(0, 30).map(p => {
+      const r = resolve({ catalogId: p.id, name: p.name, sku: p.sku, manualPrice: null }, S.activeStore);
+      const tag = S.activeStore === 'כללי' ? esc(r.src)
+        : r.fb ? `<span class="text-amber-700">משוער מ-${esc(r.src)}</span>`
+        : `<span class="text-emerald-700 font-bold">מחיר ב-${esc(S.activeStore)}</span>`;
+      return `<button data-cat="${p.id}" class="w-full text-right px-3.5 py-2.5 hover:bg-emerald-50 flex items-center justify-between gap-2">
+        <span class="min-w-0"><span class="block text-xs font-bold truncate">${esc(p.name)}</span><span class="block text-[10px] text-slate-400">${p.sku ? 'מק"ט: ' + esc(p.sku) + ' • ' : ''}${tag}</span></span>
+        <span class="text-xs font-extrabold tabular-nums shrink-0 ${r.fb ? 'text-amber-700' : 'text-emerald-700'}">${money(r.price)} <b class="bg-emerald-600 text-white rounded-lg px-2 py-0.5 mr-1">הוסף</b></span>
+      </button>`;
+    }).join('')
+    : `<div class="p-3.5 text-center space-y-2"><p class="text-xs text-slate-500">לא נמצא "${esc(raw)}" במאגר</p>
+        <button data-prefill="${esc(raw)}" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-3.5 py-1.5 rounded-xl">+ הוסף "${esc(raw)}" עבור ${esc(S.activeStore)}</button></div>`;
+    dd.classList.remove('hidden');
+  }
+  $('q').oninput = $('q').onfocus = showDD;
+
+  $('dropdown').onclick = e => {
+    const p = e.target.closest('[data-prefill]');
+    if (p) return openQuick(p.dataset.prefill);
+    const c = e.target.closest('[data-cat]');
+    if (!c) return;
+    const cat = S.catalog.find(x => x.id === c.dataset.cat);
+    if (!cat) return;
+    const ex = S.list.find(s => s.catalogId === cat.id);
+    if (ex) { ex.qty++; toast(`עודכנה כמות: ${cat.name} (${ex.qty})`, 'success'); }
+    else { S.list.unshift({ id: uid('s'), catalogId: cat.id, sku: cat.sku, name: cat.name, manualPrice: null, qty: 1, checked: false }); toast(`נוסף לרשימה (${S.activeStore}): ${cat.name}`, 'success'); }
+    $('q').value = ''; $('dropdown').classList.add('hidden'); refresh();
+  };
+
+  function openQuick(prefill = '') {
+    $('dropdown').classList.add('hidden'); $('q').value = '';
+    $('qi-name').value = prefill; $('qi-price').value = ''; $('qi-qty').value = '1'; $('qi-sku').value = '';
+    $('quick').classList.remove('hidden'); $('qi-name').focus();
+  }
+  $('btn-add-toggle').onclick = () => {
+    if ($('quick').classList.contains('hidden')) openQuick($('q').value.trim());
+    else $('quick').classList.add('hidden');
+  };
+  $('quick-close').onclick = () => $('quick').classList.add('hidden');
+
+  $('qi-submit').onclick = () => {
+    const name = $('qi-name').value.trim();
+    if (!name) return toast('נא להזין שם מוצר', 'error');
+    let price = parsePrice($('qi-price').value); if (isNaN(price) || price < 0) price = 0;
+    const qty = Math.max(1, parseInt($('qi-qty').value, 10) || 1);
+    const sku = $('qi-sku').value.trim();
+    const save = $('qi-save').checked;
+    const target = S.activeStore === 'כללי' ? 'מכולת השכונה' : S.activeStore;
+    let catId = null;
+    if (save) {
+      const c = findCat(sku, name);
+      if (c) { setPrice(c, target, price); if (sku) c.sku = sku; catId = c.id; }
+      else { catId = uid('p'); S.catalog.unshift({ id: catId, sku, name, storePrices: { [target]: { price, date: today() } } }); }
+    }
+    S.list.unshift({ id: uid('s'), catalogId: catId, sku, name, manualPrice: save ? null : price, qty, checked: false });
+    $('quick').classList.add('hidden');
+    refresh(); toast(`"${name}" נוסף לרשימה (${target})`, 'success');
+  };
+
+  // ===== טאב 2: חשבונית =====
+  const PREVIEW = $('preview');
+  $('file').onchange = e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    receiptFile = f;
+    const rd = new FileReader();
+    rd.onload = ev => { $('img').src = ev.target.result; PREVIEW.classList.remove('hidden'); toast('התמונה נטענה', 'success'); };
+    rd.readAsDataURL(f);
+  };
+  $('retake').onclick = () => { receiptFile = null; $('file').value = ''; PREVIEW.classList.add('hidden'); };
+
+  $('btn-share').onclick = async () => {
+    if (receiptFile && navigator.canShare && navigator.canShare({ files: [receiptFile] })) {
+      try { await navigator.share({ files: [receiptFile], text: PROMPT }); return; }
+      catch (err) { if (err.name === 'AbortError') return; }
+    }
+    $('sheet').classList.remove('hidden');
+  };
+  $('prompt-box').textContent = PROMPT;
+  $('copy-prompt').onclick = async () => {
+    await copyText(PROMPT);
+    $('sheet').classList.add('hidden');
+    toast('הפרומפט הועתק. הדבק אותו ב-Gemini יחד עם התמונה', 'indigo');
+  };
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  }
+
+  $('clear-paste').onclick = () => { $('paste').value = ''; $('paste').focus(); };
+  $('btn-paste').onclick = async () => {
+    let txt = $('paste').value.trim();
+    if (!txt) {
+      try {
+        const c = (await navigator.clipboard.readText()).trim();
+        if (c) { txt = c; $('paste').value = c; }
+      } catch (e) {}
+    }
+    if (!txt) return toast('הלוח ריק. העתק את תשובת Gemini או הדבק כאן', 'error');
+    parseReceipt(txt);
+  };
+
+  function parseReceipt(raw) {
+    const lines = raw.replace(/```[a-z]*\n?/gi, '').replace(/```/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+    let store = 'לא צוין', date = today(), start = 0;
+    if (lines[0] && /(עסק|תאריך):/.test(lines[0])) {
+      lines[0].split('|').map(p => p.trim()).forEach(p => {
+        if (p.startsWith('עסק:') && p.slice(4).trim()) store = p.slice(4).trim();
+        if (p.startsWith('תאריך:') && p.slice(6).trim()) date = p.slice(6).trim();
+      });
+      start = 1;
+    }
+    const items = [];
+    lines.slice(start).forEach((l, i) => {
+      const [sku = '', name = '', price] = l.split('|').map(p => p.trim());
+      const v = parsePrice(price);
+      if (name && !isNaN(v)) items.push({ tid: 'r' + i + Date.now(), sku, name, price: v });
+    });
+    if (!items.length) return toast('לא זוהו שורות בפורמט: ברקוד | שם מוצר | מחיר', 'error');
+    pending = { store, date, items };
+    renderReview(true);
+    toast(`פוענחו ${items.length} פריטים לבדיקה`, 'indigo');
+  }
+
+  function renderReview(setStore) {
+    if (!pending || !pending.items.length) { $('review').classList.add('hidden'); return; }
+    if (setStore) $('rev-store').value = pending.store;
+    $('rev-date').textContent = pending.date;
+    $('rev-count').textContent = pending.items.length + ' פריטים';
+    $('rev-items').innerHTML = pending.items.map(it => {
+      const m = findCat(it.sku, it.name);
+      const e = m?.storePrices?.[pending.store];
+      let badge = '<span class="text-[10px] font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-md">חדש במאגר</span>', note = '';
+      if (m) {
+        if (e) {
+          const d = it.price - e.price;
+          badge = d > 0.005 ? `<span class="text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-md">התייקר (+${money(d)})</span>`
+            : d < -0.005 ? `<span class="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md">הוזל (-${money(-d)})</span>`
+            : '<span class="text-[10px] font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md">ללא שינוי</span>';
+          note = ` • קודם בעסק זה: ${money(e.price)}`;
+        } else badge = '<span class="text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-md">חדש בעסק זה</span>';
+      }
+      return `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 flex-wrap">${badge}${it.sku ? `<span class="text-[10px] text-slate-400 tabular-nums">${esc(it.sku)}</span>` : ''}</div>
+          <p class="text-xs font-extrabold truncate mt-1">${esc(it.name)}</p>
+          <p class="text-[11px] text-slate-600 tabular-nums mt-0.5">מחיר בחשבונית: <b class="text-slate-900">${money(it.price)}</b><span class="text-slate-400">${note}</span></p>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button data-rev="edit" data-tid="${it.tid}" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-600 flex items-center justify-center" title="תקן">✎</button>
+          <button data-rev="del" data-tid="${it.tid}" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-400 hover:text-rose-600 flex items-center justify-center" title="הסר">🗑</button>
+        </div>
+      </div>`;
+    }).join('');
+    $('review').classList.remove('hidden');
+  }
+
+  $('rev-store').oninput = e => { if (pending) { pending.store = e.target.value.trim() || 'לא צוין'; renderReview(false); } };
+
+  $('rev-items').onclick = e => {
+    const b = e.target.closest('[data-rev]');
+    if (!b || !pending) return;
+    const it = pending.items.find(x => x.tid === b.dataset.tid);
+    if (!it) return;
+    if (b.dataset.rev === 'del') {
+      pending.items = pending.items.filter(x => x !== it);
+      renderReview(false); toast('השורה הוסרה', 'neutral');
+    } else {
+      editRowId = it.tid;
+      $('row-name').value = it.name; $('row-price').value = it.price.toFixed(2); $('row-sku').value = it.sku;
+      $('modal-row').classList.remove('hidden');
+    }
+  };
+
+  $('row-save').onclick = () => {
+    const it = pending?.items.find(x => x.tid === editRowId);
+    if (!it) return;
+    const n = $('row-name').value.trim(), p = parsePrice($('row-price').value);
+    if (!n || isNaN(p) || p < 0) return toast('נא להזין שם ומחיר תקינים', 'error');
+    Object.assign(it, { name: n, price: p, sku: $('row-sku').value.trim() });
+    $('modal-row').classList.add('hidden');
+    renderReview(false); toast('השורה עודכנה', 'success');
+  };
+
+  // שמירה סופית למאגר ואיפוס מסך הסריקה
+  $('btn-commit').onclick = () => {
+    if (!pending || !pending.items.length) return;
+    const store = $('rev-store').value.trim() || pending.store || 'לא צוין';
+    pending.items.forEach(it => {
+      const m = findCat(it.sku, it.name);
+      if (m) { setPrice(m, store, it.price, pending.date); if (it.sku && !m.sku) m.sku = it.sku; }
+      else S.catalog.unshift({ id: uid('p'), sku: it.sku, name: it.name, storePrices: { [store]: { price: it.price, date: pending.date } } });
+    });
+    const n = pending.items.length;
+    pending = null; receiptFile = null;
+    $('paste').value = ''; $('file').value = ''; PREVIEW.classList.add('hidden'); $('review').classList.add('hidden');
+    refresh();
+    toast(`✅ ${n} מוצרים נשמרו במאגר תחת "${store}"`, 'success');
+  };
+
+  // ===== טאב 3: מאגר וגיבוי =====
+  function renderCatalog() {
+    const q = $('cat-search').value.trim().toLowerCase();
+    $('db-count').textContent = S.catalog.length;
+    $('last-backup').textContent = S.lastBackup || '—';
+    const list = S.catalog.filter(c => c.name.toLowerCase().includes(q) || (c.sku || '').includes(q) || Object.keys(c.storePrices || {}).join(' ').toLowerCase().includes(q));
+    $('cat-list').innerHTML = list.length ? list.map(c => `<div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-2">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <p class="text-xs font-extrabold truncate">${esc(c.name)}</p>
+          <span class="text-[10px] font-semibold tabular-nums ${c.sku ? 'text-slate-500' : 'text-amber-700'}">${c.sku ? 'מק"ט: ' + esc(c.sku) : 'ללא מק"ט'}</span>
+        </div>
+        <button data-del="${c.id}" class="w-8 h-8 text-slate-400 hover:text-rose-600 shrink-0" title="מחק מהמאגר">🗑</button>
+      </div>
+      <div class="flex flex-wrap gap-1.5">${Object.entries(c.storePrices || {}).map(([s, i]) => `<span class="text-[11px] font-bold bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-lg tabular-nums"><span class="text-slate-500">${esc(s)}:</span> <span class="text-emerald-700 font-extrabold">${money(i.price)}</span> <span class="text-[9px] text-slate-400">(${esc(i.date)})</span></span>`).join('') || '<span class="text-[10px] text-slate-400">אין מחירים</span>'}</div>
+    </div>`).join('') : '<div class="bg-white border border-slate-200 rounded-2xl p-6 text-center text-xs text-slate-500">לא נמצאו מוצרים במאגר</div>';
+  }
+  $('cat-search').oninput = renderCatalog;
+
+  $('cat-toggle').onclick = () => {
+    const f = $('cat-form');
+    f.classList.toggle('hidden');
+    if (!f.classList.contains('hidden')) {
+      $('cat-store').value = S.activeStore === 'כללי' ? '' : S.activeStore;
+      $('cat-sku').value = ''; $('cat-name').value = ''; $('cat-price').value = '';
+      $('cat-name').focus();
+    }
+  };
+  $('cat-cancel').onclick = () => $('cat-form').classList.add('hidden');
+  $('cat-save').onclick = () => {
+    const store = $('cat-store').value.trim(), sku = $('cat-sku').value.trim(), name = $('cat-name').value.trim(), price = parsePrice($('cat-price').value);
+    if (!store) return toast('נא להזין שם עסק', 'error');
+    if (!name || isNaN(price) || price < 0) return toast('נא להזין שם מוצר ומחיר תקין', 'error');
+    const m = findCat(sku, name);
+    if (m) { setPrice(m, store, price); if (sku) m.sku = sku; toast(`המוצר "${name}" עודכן (${store})`, 'success'); }
+    else { S.catalog.unshift({ id: uid('p'), sku, name, storePrices: { [store]: { price, date: today() } } }); toast(`המוצר "${name}" נוסף למאגר`, 'success'); }
+    $('cat-form').classList.add('hidden');
+    refresh();
+  };
+
+  $('cat-list').onclick = e => {
+    const b = e.target.closest('[data-del]');
+    if (!b) return;
+    const c = S.catalog.find(x => x.id === b.dataset.del);
+    if (!c) return;
+    // פריטים ברשימה נשמרים עם המחיר הנוכחי שלהם לפני המחיקה
+    S.list.forEach(it => { if (it.catalogId === c.id) { it.manualPrice = resolve(it, S.activeStore).price; it.catalogId = null; } });
+    S.catalog = S.catalog.filter(x => x !== c);
+    refresh(); toast('המוצר הוסר מהמאגר', 'neutral');
+  };
+
+  $('exp').onclick = () => {
+    const blob = new Blob([JSON.stringify({ app: 'SmartGroceryIL', version: 3, exportedAt: new Date().toISOString(), catalog: S.catalog, shoppingList: S.list }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `smart-grocery-backup-${today()}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    S.lastBackup = new Date().toLocaleDateString('he-IL');
+    refresh(); toast('קובץ הגיבוי ירד למכשיר', 'success');
+  };
+  $('imp-btn').onclick = () => $('imp').click();
+  $('imp').onchange = e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = ev => {
+      try {
+        const d = JSON.parse(ev.target.result);
+        if (!Array.isArray(d.catalog)) throw new Error('invalid');
+        S.catalog = d.catalog;
+        if (Array.isArray(d.shoppingList)) S.list = d.shoppingList;
+        refresh(); toast(`שוחזרו ${S.catalog.length} מוצרים מהגיבוי`, 'success');
+      } catch (err) { toast('קובץ הגיבוי אינו תקין', 'error'); }
+    };
+    rd.readAsText(f);
+    e.target.value = '';
+  };
+
+  // ===== כללי =====
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => $(b.dataset.close).classList.add('hidden'));
+
+  function toast(msg, type = 'success') {
+    const c = { success: 'bg-emerald-800', indigo: 'bg-indigo-800', error: 'bg-rose-800', neutral: 'bg-slate-800' }[type] || 'bg-slate-800';
+    const t = document.createElement('div');
+    t.className = `${c} text-white px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-center transition-opacity duration-200`;
+    t.textContent = msg;
+    $('toasts').appendChild(t);
+    setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 220); }, 2600);
+  }
+
+  // אתחול
+  showTab('list');
+  renderStores(); renderList(); renderCatalog();
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  }
+})();
+</script>
+</body>
+</html>
