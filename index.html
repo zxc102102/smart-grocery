@@ -632,6 +632,10 @@
   };
 
   // ניקוי שורה: הסרת תבליטים ותוויות "מק"ט:" / "ברקוד:" שג'ימיני עלול להוסיף
+  const STORE_LABEL = /^(?:שם העסק|שם החנות|שם המותג|עסק|חנות|מותג)\s*:\s*/;
+  // תווית בעברית או באנגלית לפני נקודתיים בתחילת שדה, למשל "מוצר:" או "מחיר:"
+  const FIELD_LABEL = /^[א-תA-Za-z"' ]{1,20}:\s*/;
+
   function cleanLine(l) {
     return l.replace(/^(?:[•●◦*\-–]+|o\s)\s*/, '').replace(/(?:מק["״']?ט|ברקוד)\s*:\s*/g, '').trim();
   }
@@ -641,9 +645,9 @@
     let store = '', date = todayDM();
     const items = [], skipped = [];
     lines.forEach((l, i) => {
-      if (/^עסק\s*:/.test(l) || /^תאריך\s*:/.test(l)) {
+      if (STORE_LABEL.test(l) || /^תאריך\s*:/.test(l)) {
         l.split('|').map(p => p.trim()).forEach(p => {
-          if (/^עסק\s*:/.test(p) && p.replace(/^עסק\s*:\s*/, '')) store = matchStore(p.replace(/^עסק\s*:\s*/, ''));
+          if (STORE_LABEL.test(p)) { const v = p.replace(STORE_LABEL, '').trim(); if (v) store = matchStore(v); }
           if (/^תאריך\s*:/.test(p) && p.replace(/^תאריך\s*:\s*/, '')) date = fmtDate(p.replace(/^תאריך\s*:\s*/, ''));
         });
         return;
@@ -652,6 +656,7 @@
       let parts = l.split('|').map(p => p.trim());
       // בלי קוד בתחילת השורה: אם השדה השני הוא מספר, הראשון הוא שם המוצר
       if (parts.length >= 2 && /^[\d.,]+$/.test(parts[1])) parts = ['', ...parts];
+      parts = parts.map((x, k) => (k === 0 ? x : x.replace(FIELD_LABEL, '')));
       const [sku = '', rawName = '', p3 = '', q4 = '', t5 = ''] = parts;
       let name = rawName, qty = parseInt(q4, 10) || 0;
       const lead = name.match(/^(\d+)\s*(?:x|X|×|כפול)\s*/);
