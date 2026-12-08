@@ -1,4 +1,4 @@
-const CACHE = 'smart-grocery-v19';
+const CACHE = 'smart-grocery-v20';
 const SHELL = ['./', './index.html', './styles.css', './manifest.json', './icon.svg'];
 const CDN = [
   'https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800&display=swap'
