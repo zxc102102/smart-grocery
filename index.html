@@ -637,7 +637,8 @@
   const FIELD_LABEL = /^[א-תA-Za-z"' ]{1,20}:\s*/;
 
   function cleanLine(l) {
-    return l.replace(/^(?:[•●◦*\-–]+|o\s)\s*/, '').replace(/(?:מק["״']?ט|ברקוד)\s*:\s*/g, '').trim();
+    // הסרת הדגשה (**) וכוכביות שג'ימיני מוסיף בהעתקה מהצ'אט, ואז תבליטים ותוויות מק"ט
+    return l.replace(/\*/g, '').replace(/^(?:[•●◦\-–]+|o\s)\s*/, '').replace(/(?:מק["״']?ט|ברקוד)\s*:\s*/g, '').trim();
   }
 
   function parseReceipt(raw) {
