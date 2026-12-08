@@ -169,7 +169,7 @@
         <input id="cat-store" type="text" list="stores-dl" placeholder="למשל: רמי לוי" class="mt-1 w-full min-h-[42px] bg-white border border-slate-200 rounded-xl px-3 text-sm outline-none">
       </label>
       <datalist id="stores-dl"></datalist>
-      <label class="block text-[11px] font-bold text-slate-700">מק"ט / ברקוד (אופציונלי)
+      <label class="block text-[11px] font-bold text-slate-700">מק"ט של העסק הזה (אופציונלי)
         <input id="cat-sku" type="text" class="mt-1 w-full min-h-[42px] bg-white border border-slate-200 rounded-xl px-3 text-sm tabular-nums outline-none">
       </label>
       <label class="block text-[11px] font-bold text-slate-700">שם מוצר (חובה)
@@ -268,7 +268,9 @@
   const today = () => new Date().toISOString().slice(0, 10);
   const uid = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const parsePrice = v => { const n = parseFloat(String(v ?? '').replace(',', '.').replace(/[^\d.]/g, '')); return isNaN(n) ? NaN : n; };
-  const PROMPT = 'חלץ מהחשבונית את שם העסק, התאריך ואת כל המוצרים עם המחירים. החזר אך ורק בלוק קוד אחד במבנה הבא:\nעסק: <שם העסק או "לא צוין"> | תאריך: <YYYY-MM-DD>\n<ברקוד/מק"ט או ריק> | <שם מוצר> | <מחיר ליחידה>';
+  const PROMPT = 'חלץ את פרטי החשבונית והחזר אך ורק בלוק קוד אחד, בלי שום הקדמה, הסבר, הערה, כותרת או סיכום לפניו או אחריו.\n'
+    + 'שורה ראשונה: עסק: <שם העסק כפי שכתוב בחשבונית> | תאריך: <YYYY-MM-DD>\n'
+    + 'כל שורה נוספת, לכל מוצר: <הקוד המודפס בחשבונית ליד המוצר, בדיוק כפי שהוא מופיע, או ריק אם אין קוד מודפס> | <שם מוצר> | <מחיר ליחידה>';
 
   const P = (id, sku, name, ...pr) => ({ id, sku, name, storePrices: Object.fromEntries(pr.map(([s, p, d]) => [s, { price: p, date: d }])) });
   const SEED_CATALOG = [
@@ -296,6 +298,12 @@
     return { catalog: SEED_CATALOG, list: SEED_LIST, activeStore: 'כללי', lastBackup: '' };
   })();
   let receiptFile = null, pending = null, editId = null, editRowId = null;
+  migrate();
+
+  // העברת מק"ט ישן (ברמת מוצר) למק"ט של כל עסק
+  function migrate() {
+    S.catalog.forEach(c => Object.values(c.storePrices || {}).forEach(v => { if (!v.sku && c.sku) v.sku = c.sku; }));
+  }
 
   function persist() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); }
@@ -306,12 +314,30 @@
   // ===== לוגיקת מחירים לפי עסק =====
   const stores = () => [...new Set(['מכולת השכונה', 'רמי לוי', 'שופרסל שלי',
     ...S.catalog.flatMap(c => Object.keys(c.storePrices || {}))])].filter(s => s && s !== 'כללי');
-  const findCat = (sku, name) => (sku && S.catalog.find(c => c.sku === sku)) || S.catalog.find(c => c.name.trim() === name.trim());
-  const setPrice = (c, store, price, date = today()) => { c.storePrices = c.storePrices || {}; c.storePrices[store] = { price, date }; };
+  // מק"ט משויך לעסק: מזהים מוצר לפי המק"ט של אותו עסק, ואם אין, לפי שם
+  const findCat = (sku, name, store) => {
+    // 1. מק"ט של אותו עסק  2. אותו שם שכבר קיים בעסק הזה  3. אותו שם בעסק אחר
+    if (sku && store) { const hit = S.catalog.find(c => c.storePrices?.[store]?.sku === sku); if (hit) return hit; }
+    const n = name.trim();
+    return (store && S.catalog.find(c => c.name.trim() === n && c.storePrices?.[store])) || S.catalog.find(c => c.name.trim() === n);
+  };
+  const setPrice = (c, store, price, date = today(), sku) => {
+    c.storePrices = c.storePrices || {};
+    const old = c.storePrices[store] || {};
+    c.storePrices[store] = { price, date, sku: sku || old.sku || '' };
+  };
+
+  function matchStore(name) {
+    const n = String(name || '').trim().replace(/\s+/g, ' ');
+    if (!n) return 'לא צוין';
+    const known = stores();
+    const hit = known.find(s => s === n) || known.find(s => s.includes(n) || n.includes(s));
+    return hit || n;
+  }
 
   function resolve(item, store) {
     if (item.manualPrice != null) return { price: item.manualPrice, fb: false, src: store };
-    const c = S.catalog.find(x => x.id === item.catalogId) || findCat(item.sku, item.name);
+    const c = S.catalog.find(x => x.id === item.catalogId) || findCat(item.sku, item.name, store);
     const sp = c?.storePrices || {};
     const ents = Object.entries(sp);
     if (!ents.length) return { price: 0, fb: true, src: 'ללא מחיר' };
@@ -445,7 +471,7 @@
   function showDD() {
     const raw = $('q').value.trim(), t = raw.toLowerCase(), dd = $('dropdown');
     if (!t) { dd.classList.add('hidden'); return; }
-    let m = S.catalog.filter(p => p.name.toLowerCase().includes(t) || (p.sku && p.sku.includes(t)));
+    let m = S.catalog.filter(p => p.name.toLowerCase().includes(t) || Object.values(p.storePrices || {}).some(x => (x.sku || '').includes(t)));
     if (S.activeStore !== 'כללי') m.sort((a, b) => Number(!!b.storePrices?.[S.activeStore]) - Number(!!a.storePrices?.[S.activeStore]));
     dd.innerHTML = m.length ? m.slice(0, 30).map(p => {
       const r = resolve({ catalogId: p.id, name: p.name, sku: p.sku, manualPrice: null }, S.activeStore);
@@ -453,7 +479,7 @@
         : r.fb ? `<span class="text-amber-700">משוער מ-${esc(r.src)}</span>`
         : `<span class="text-emerald-700 font-bold">מחיר ב-${esc(S.activeStore)}</span>`;
       return `<button data-cat="${p.id}" class="w-full text-right px-3.5 py-2.5 hover:bg-emerald-50 flex items-center justify-between gap-2">
-        <span class="min-w-0"><span class="block text-xs font-bold truncate">${esc(p.name)}</span><span class="block text-[10px] text-slate-400">${p.sku ? 'מק"ט: ' + esc(p.sku) + ' • ' : ''}${tag}</span></span>
+        <span class="min-w-0"><span class="block text-xs font-bold truncate">${esc(p.name)}</span><span class="block text-[10px] text-slate-400">${tag}</span></span>
         <span class="text-xs font-extrabold tabular-nums shrink-0 ${r.fb ? 'text-amber-700' : 'text-emerald-700'}">${money(r.price)} <b class="bg-emerald-600 text-white rounded-lg px-2 py-0.5 mr-1">הוסף</b></span>
       </button>`;
     }).join('')
@@ -497,9 +523,9 @@
     const target = S.activeStore === 'כללי' ? 'מכולת השכונה' : S.activeStore;
     let catId = null;
     if (save) {
-      const c = findCat(sku, name);
-      if (c) { setPrice(c, target, price); if (sku) c.sku = sku; catId = c.id; }
-      else { catId = uid('p'); S.catalog.unshift({ id: catId, sku, name, storePrices: { [target]: { price, date: today() } } }); }
+      const c = findCat(sku, name, target);
+      if (c) { setPrice(c, target, price, today(), sku); catId = c.id; }
+      else { catId = uid('p'); S.catalog.unshift({ id: catId, sku, name, storePrices: { [target]: { price, date: today(), sku } } }); }
     }
     S.list.unshift({ id: uid('s'), catalogId: catId, sku, name, manualPrice: save ? null : price, qty, checked: false });
     $('quick').classList.add('hidden');
@@ -554,7 +580,7 @@
     let store = 'לא צוין', date = today(), start = 0;
     if (lines[0] && /(עסק|תאריך):/.test(lines[0])) {
       lines[0].split('|').map(p => p.trim()).forEach(p => {
-        if (p.startsWith('עסק:') && p.slice(4).trim()) store = p.slice(4).trim();
+        if (p.startsWith('עסק:') && p.slice(4).trim()) store = matchStore(p.slice(4));
         if (p.startsWith('תאריך:') && p.slice(6).trim()) date = p.slice(6).trim();
       });
       start = 1;
@@ -563,7 +589,7 @@
     lines.slice(start).forEach((l, i) => {
       const [sku = '', name = '', price] = l.split('|').map(p => p.trim());
       const v = parsePrice(price);
-      if (name && !isNaN(v)) items.push({ tid: 'r' + i + Date.now(), sku, name, price: v });
+      if (name && !isNaN(v)) items.push({ tid: 'r' + i + Date.now(), sku, name, price: v, store });
     });
     if (!items.length) return toast('לא זוהו שורות בפורמט: ברקוד | שם מוצר | מחיר', 'error');
     pending = { store, date, items };
@@ -577,8 +603,8 @@
     $('rev-date').textContent = pending.date;
     $('rev-count').textContent = pending.items.length + ' פריטים';
     $('rev-items').innerHTML = pending.items.map(it => {
-      const m = findCat(it.sku, it.name);
-      const e = m?.storePrices?.[pending.store];
+      const m = findCat(it.sku, it.name, it.store);
+      const e = m?.storePrices?.[it.store];
       let badge = '<span class="text-[10px] font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-md">חדש במאגר</span>', note = '';
       if (m) {
         if (e) {
@@ -591,7 +617,7 @@
       }
       return `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
         <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5 flex-wrap">${badge}${it.sku ? `<span class="text-[10px] text-slate-400 tabular-nums">${esc(it.sku)}</span>` : ''}</div>
+          <div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10px] font-bold bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">${esc(it.store)}</span>${badge}${it.sku ? `<span class="text-[10px] text-slate-400 tabular-nums">${esc(it.sku)}</span>` : ''}</div>
           <p class="text-xs font-extrabold truncate mt-1">${esc(it.name)}</p>
           <p class="text-[11px] text-slate-600 tabular-nums mt-0.5">מחיר בחשבונית: <b class="text-slate-900">${money(it.price)}</b><span class="text-slate-400">${note}</span></p>
         </div>
@@ -604,7 +630,13 @@
     $('review').classList.remove('hidden');
   }
 
-  $('rev-store').oninput = e => { if (pending) { pending.store = e.target.value.trim() || 'לא צוין'; renderReview(false); } };
+  $('rev-store').oninput = e => {
+    if (!pending) return;
+    const v = e.target.value.trim() || 'לא צוין';
+    pending.store = v;
+    pending.items.forEach(x => x.store = v);
+    renderReview(false);
+  };
 
   $('rev-items').onclick = e => {
     const b = e.target.closest('[data-rev]');
@@ -634,11 +666,12 @@
   // שמירה סופית למאגר ואיפוס מסך הסריקה
   $('btn-commit').onclick = () => {
     if (!pending || !pending.items.length) return;
-    const store = $('rev-store').value.trim() || pending.store || 'לא צוין';
+    const store = pending.store || 'לא צוין';
     pending.items.forEach(it => {
-      const m = findCat(it.sku, it.name);
-      if (m) { setPrice(m, store, it.price, pending.date); if (it.sku && !m.sku) m.sku = it.sku; }
-      else S.catalog.unshift({ id: uid('p'), sku: it.sku, name: it.name, storePrices: { [store]: { price: it.price, date: pending.date } } });
+      const st = it.store || store;
+      const m = findCat(it.sku, it.name, st);
+      if (m) setPrice(m, st, it.price, pending.date, it.sku);
+      else S.catalog.unshift({ id: uid('p'), sku: '', name: it.name, storePrices: { [st]: { price: it.price, date: pending.date, sku: it.sku } } });
     });
     const n = pending.items.length;
     pending = null; receiptFile = null;
@@ -652,16 +685,16 @@
     const q = $('cat-search').value.trim().toLowerCase();
     $('db-count').textContent = S.catalog.length;
     $('last-backup').textContent = S.lastBackup || '—';
-    const list = S.catalog.filter(c => c.name.toLowerCase().includes(q) || (c.sku || '').includes(q) || Object.keys(c.storePrices || {}).join(' ').toLowerCase().includes(q));
+    const list = S.catalog.filter(c => c.name.toLowerCase().includes(q) || Object.values(c.storePrices || {}).some(x => (x.sku || '').includes(q)) || Object.keys(c.storePrices || {}).join(' ').toLowerCase().includes(q));
     $('cat-list').innerHTML = list.length ? list.map(c => `<div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-2">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <p class="text-xs font-extrabold truncate">${esc(c.name)}</p>
-          <span class="text-[10px] font-semibold tabular-nums ${c.sku ? 'text-slate-500' : 'text-amber-700'}">${c.sku ? 'מק"ט: ' + esc(c.sku) : 'ללא מק"ט'}</span>
+          <span class="text-[10px] text-slate-400">מק"ט לפי עסק מוצג ליד כל מחיר</span>
         </div>
         <button data-del="${c.id}" class="w-8 h-8 text-slate-400 hover:text-rose-600 shrink-0" title="מחק מהמאגר">🗑</button>
       </div>
-      <div class="flex flex-wrap gap-1.5">${Object.entries(c.storePrices || {}).map(([s, i]) => `<span class="text-[11px] font-bold bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-lg tabular-nums"><span class="text-slate-500">${esc(s)}:</span> <span class="text-emerald-700 font-extrabold">${money(i.price)}</span> <span class="text-[9px] text-slate-400">(${esc(i.date)})</span></span>`).join('') || '<span class="text-[10px] text-slate-400">אין מחירים</span>'}</div>
+      <div class="flex flex-wrap gap-1.5">${Object.entries(c.storePrices || {}).map(([s, i]) => `<span class="text-[11px] font-bold bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-lg tabular-nums"><span class="text-slate-500">${esc(s)}:</span> <span class="text-emerald-700 font-extrabold">${money(i.price)}</span> <span class="text-[9px] text-slate-400">(${esc(i.date)})${i.sku ? ' • מק"ט ' + esc(i.sku) : ''}</span></span>`).join('') || '<span class="text-[10px] text-slate-400">אין מחירים</span>'}</div>
     </div>`).join('') : '<div class="bg-white border border-slate-200 rounded-2xl p-6 text-center text-xs text-slate-500">לא נמצאו מוצרים במאגר</div>';
   }
   $('cat-search').oninput = renderCatalog;
@@ -680,9 +713,9 @@
     const store = $('cat-store').value.trim(), sku = $('cat-sku').value.trim(), name = $('cat-name').value.trim(), price = parsePrice($('cat-price').value);
     if (!store) return toast('נא להזין שם עסק', 'error');
     if (!name || isNaN(price) || price < 0) return toast('נא להזין שם מוצר ומחיר תקין', 'error');
-    const m = findCat(sku, name);
-    if (m) { setPrice(m, store, price); if (sku) m.sku = sku; toast(`המוצר "${name}" עודכן (${store})`, 'success'); }
-    else { S.catalog.unshift({ id: uid('p'), sku, name, storePrices: { [store]: { price, date: today() } } }); toast(`המוצר "${name}" נוסף למאגר`, 'success'); }
+    const m = findCat(sku, name, store);
+    if (m) { setPrice(m, store, price, today(), sku); toast(`המוצר "${name}" עודכן (${store})`, 'success'); }
+    else { S.catalog.unshift({ id: uid('p'), sku: '', name, storePrices: { [store]: { price, date: today(), sku } } }); toast(`המוצר "${name}" נוסף למאגר`, 'success'); }
     $('cat-form').classList.add('hidden');
     refresh();
   };
@@ -717,6 +750,7 @@
         if (!Array.isArray(d.catalog)) throw new Error('invalid');
         S.catalog = d.catalog;
         if (Array.isArray(d.shoppingList)) S.list = d.shoppingList;
+        migrate();
         refresh(); toast(`שוחזרו ${S.catalog.length} מוצרים מהגיבוי`, 'success');
       } catch (err) { toast('קובץ הגיבוי אינו תקין', 'error'); }
     };
