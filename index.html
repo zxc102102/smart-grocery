@@ -618,6 +618,9 @@
         const pu = par[1].match(/כפול\s*([\d.,]+)/);
         if (pq) qty = qty || +pq[1];
         if (pu && (isNaN(unit) || unit <= 0)) unit = parsePrice(pu[1]);
+        // "(2 יח' X 11.74)": המחיר שאחרי X הוא מחיר היחידה, גם אם בשדה המחיר נכתב הסכום הכולל
+        const px = par[1].match(/[xX×]\s*([\d.,]+)/);
+        if (px && parsePrice(px[1]) > 0) unit = parsePrice(px[1]);
       }
       name = name.replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
       const total = parsePrice(t5);
