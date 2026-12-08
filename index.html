@@ -268,7 +268,9 @@
   const today = () => new Date().toISOString().slice(0, 10);
   const uid = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const parsePrice = v => { const n = parseFloat(String(v ?? '').replace(',', '.').replace(/[^\d.]/g, '')); return isNaN(n) ? NaN : n; };
-  const PROMPT = 'חלץ את פרטי החשבונית והחזר אך ורק בלוק קוד אחד, בלי שום הקדמה, הסבר, הערה, כותרת או סיכום לפניו או אחריו.\n'
+  const PROMPT = 'חלץ מהחשבונית את הפרטים הבאים והחזר אך ורק בלוק קוד אחד. אין לכתוב שום הקדמה, הסבר, הערה, כותרת או סיכום מחוץ לבלוק.\n'
+    + 'שורה ראשונה, בפורמט הזה: עסק: <שם החנות מכותרת החשבונית> | תאריך: <YYYY-MM-DD>\n'
+    + 'אחריה שורה לכל מוצר, בפורמט הזה: <הברקוד או מספר המוצר המודפס ליד המוצר, בדיוק כפי שהוא מופיע, או ריק> | <שם המוצר> | <המחיר ליחידה, מספר בלבד>';
     + 'שורה ראשונה: עסק: <שם העסק כפי שכתוב בחשבונית> | תאריך: <YYYY-MM-DD>\n'
     + 'כל שורה נוספת, לכל מוצר: <הקוד המודפס בחשבונית ליד המוצר, בדיוק כפי שהוא מופיע, או ריק אם אין קוד מודפס> | <שם מוצר> | <מחיר ליחידה>';
 
@@ -324,7 +326,8 @@
   const setPrice = (c, store, price, date = today(), sku) => {
     c.storePrices = c.storePrices || {};
     const old = c.storePrices[store] || {};
-    c.storePrices[store] = { price, date, sku: sku || old.sku || '' };
+    const prev = old.price != null && Math.abs(old.price - price) > 0.005 ? old.price : (old.prev ?? null);
+    c.storePrices[store] = { price, date, sku: sku || old.sku || '', prev };
   };
 
   function matchStore(name) {
@@ -342,7 +345,7 @@
     const ents = Object.entries(sp);
     if (!ents.length) return { price: 0, fb: true, src: 'ללא מחיר' };
     if (store !== 'כללי') {
-      if (sp[store]) return { price: sp[store].price, fb: false, src: store };
+      if (sp[store]) return { price: sp[store].price, fb: false, src: store, prev: sp[store].prev ?? null };
       return { price: ents[0][1].price, fb: true, src: ents[0][0] };
     }
     const max = ents.reduce((a, b) => (b[1].price > a[1].price ? b : a));
@@ -405,6 +408,11 @@
       if (st === 'כללי') badge = `<span class="text-[10px] text-slate-400">(${esc(r.src)})</span>`;
       else if (r.fb) badge = `<span class="text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded">${r.price > 0 ? 'משוער מעסק אחר (' + esc(r.src) + ')' : 'ללא מחיר בעסק זה'}</span>`;
       else badge = '<span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded">מחיר מאושר</span>';
+      if (st !== 'כללי' && !r.fb && r.prev != null && Math.abs(r.prev - r.price) > 0.005) {
+        badge += r.price > r.prev
+          ? `<span class="text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-300 px-1.5 py-0.5 rounded">▲ עלה מ-${money(r.prev)} ל-${money(r.price)}</span>`
+          : `<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-300 px-1.5 py-0.5 rounded">▼ ירד מ-${money(r.prev)} ל-${money(r.price)}</span>`;
+      }
       return `<div class="bg-white border rounded-2xl p-3 flex items-center gap-2 ${it.checked ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200'}">
         <button data-act="chk" data-id="${it.id}" class="w-8 h-8 rounded-xl border-2 shrink-0 flex items-center justify-center text-sm font-bold ${it.checked ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300'}">${it.checked ? '✓' : ''}</button>
         <div class="flex-1 min-w-0">
@@ -545,6 +553,7 @@
   $('retake').onclick = () => { receiptFile = null; $('file').value = ''; PREVIEW.classList.add('hidden'); };
 
   $('btn-share').onclick = async () => {
+    copyText(PROMPT);
     if (receiptFile && navigator.canShare && navigator.canShare({ files: [receiptFile] })) {
       try { await navigator.share({ files: [receiptFile], text: PROMPT }); return; }
       catch (err) { if (err.name === 'AbortError') return; }
@@ -694,7 +703,7 @@
         </div>
         <button data-del="${c.id}" class="w-8 h-8 text-slate-400 hover:text-rose-600 shrink-0" title="מחק מהמאגר">🗑</button>
       </div>
-      <div class="flex flex-wrap gap-1.5">${Object.entries(c.storePrices || {}).map(([s, i]) => `<span class="text-[11px] font-bold bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-lg tabular-nums"><span class="text-slate-500">${esc(s)}:</span> <span class="text-emerald-700 font-extrabold">${money(i.price)}</span> <span class="text-[9px] text-slate-400">(${esc(i.date)})${i.sku ? ' • מק"ט ' + esc(i.sku) : ''}</span></span>`).join('') || '<span class="text-[10px] text-slate-400">אין מחירים</span>'}</div>
+      <div class="flex flex-wrap gap-1.5">${Object.entries(c.storePrices || {}).map(([s, i]) => `<span class="text-[11px] font-bold bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-lg tabular-nums"><span class="text-slate-500">${esc(s)}:</span> <span class="text-emerald-700 font-extrabold">${money(i.price)}</span> <span class="text-[9px] text-slate-400">(${esc(i.date)})${i.sku ? ' • מק"ט ' + esc(i.sku) : ''}</span>${i.prev != null && Math.abs(i.prev - i.price) > 0.005 ? `<span class="text-[10px] font-extrabold ${i.price > i.prev ? 'text-rose-700' : 'text-emerald-700'}">${i.price > i.prev ? '▲' : '▼'} מ-${money(i.prev)}</span>` : ''}</span>`).join('') || '<span class="text-[10px] text-slate-400">אין מחירים</span>'}</div>
     </div>`).join('') : '<div class="bg-white border border-slate-200 rounded-2xl p-6 text-center text-xs text-slate-500">לא נמצאו מוצרים במאגר</div>';
   }
   $('cat-search').oninput = renderCatalog;
