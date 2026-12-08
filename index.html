@@ -268,7 +268,14 @@
   const today = () => new Date().toISOString().slice(0, 10);
   const uid = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const parsePrice = v => { const n = parseFloat(String(v ?? '').replace(',', '.').replace(/[^\d.]/g, '')); return isNaN(n) ? NaN : n; };
-  const PROMPT = 'חלץ מהחשבונית את הפרטים הבאים והחזר אך ורק בלוק קוד אחד. אין לכתוב שום הקדמה, הסבר, הערה, כותרת או סיכום מחוץ לבלוק.\n'
+  const PROMPT = 'חלץ את הפרטים מחשבונית הקנייה שבתמונה בלבד, והחזר אך ורק בלוק קוד אחד. אל תכתוב שום הקדמה, הסבר, הערה, כותרת או סיכום מחוץ לבלוק, ואל תוסיף הערות על החשבונית.\n'
+    + 'שורה ראשונה, בפורמט הזה: עסק: <שם המותג המודפס בשורה העליונה של החשבונית> | תאריך: <YYYY-MM-DD>\n'
+    + 'אחריה שורה לכל מוצר שנרכש, עם חמישה שדות מופרדים בקו אנכי:\n'
+    + '<הקוד המודפס ליד המוצר, בדיוק כפי שהוא מופיע, קצר או ארוך. אם אין קוד ליד המוצר, השאר ריק> | <שם המוצר בלבד, בלי כמות, בלי סוגריים ובלי מחיר> | <המחיר של יחידה אחת, מספר בלבד> | <הכמות, מספר שלם> | <סכום השורה הכולל, מספר בלבד>\n'
+    + 'אם מופיעה כמות גדולה מ-1, למשל 2 יח\' כפול מחיר, רשום את הכמות בשדה הכמות ואת המחיר של יחידה אחת בשדה המחיר. אל תכתוב את הכמות, הסוגריים או הסכום בתוך שם המוצר.';
+    + 'שורה ראשונה, בפורמט הזה: עסק: <שם העסק המודפס בראש החשבונית> | תאריך: <YYYY-MM-DD>\n'
+    + 'אחריה שורה לכל מוצר, בפורמט הזה, עם חמישה שדות מופרדים בקו אנכי: <ברקוד או מספר המוצר המודפס ליד המוצר, או ריק> | <שם המוצר בלבד> | <המחיר של יחידה אחת, מספר בלבד> | <הכמות, מספר שלם> | <סכום השורה הכולל, מספר בלבד>\n'
+    + 'אם בחשבונית מופיעה כמות גדולה מ-1, למשל 2 כפול או 2 יחידות, רשום את הכמות בשדה הכמות ואת המחיר של יחידה אחת בשדה המחיר. אל תכתוב את הכמות, הסוגריים או הסכום בתוך שם המוצר.';
     + 'שורה ראשונה, בפורמט הזה: עסק: <שם החנות מכותרת החשבונית> | תאריך: <YYYY-MM-DD>\n'
     + 'אחריה שורה לכל מוצר, בפורמט הזה: <הברקוד או מספר המוצר המודפס ליד המוצר, או ריק> | <שם המוצר> | <המחיר ליחידה, מספר בלבד> | <הכמות, מספר שלם, ברירת מחדל 1>\n'
     + 'אם בחשבונית מופיעה כמות גדולה מ-1 (למשל 2 x) והסכום הכולל לשורה, החזר את המחיר של יחידה אחת בלבד ואת הכמות בשדה האחרון. אל תחזיר את הסכום הכולל כמחיר ליחידה.';
@@ -599,10 +606,28 @@
     }
     const items = [];
     lines.slice(start).forEach((l, i) => {
-      const [sku = '', name = '', price, qtyRaw = ''] = l.split('|').map(p => p.trim());
-      const v = parsePrice(price);
-      const qty = Math.max(1, parseInt(qtyRaw, 10) || 1);
-      if (name && !isNaN(v)) items.push({ tid: 'r' + i + Date.now(), sku, name, price: v, qty, store });
+      const [sku = '', rawName = '', p3 = '', q4 = '', t5 = ''] = l.split('|').map(p => p.trim());
+      let name = rawName, qty = parseInt(q4, 10) || 0;
+      // ניקוי שם: הסרת "2 כפול" בהתחלה, ושליפת כמות ומחיר ליחידה מתוך סוגריים
+      const lead = name.match(/^(\d+)\s*(?:x|X|×|כפול)\s*/);
+      if (lead) { qty = qty || +lead[1]; name = name.slice(lead[0].length); }
+      let unit = parsePrice(p3);
+      const par = name.match(/\(([^)]*)\)/);
+      if (par) {
+        const pq = par[1].match(/(\d+)\s*(?:יחידות|יחידה|יח'|x|X|×|כפול)/);
+        const pu = par[1].match(/כפול\s*([\d.,]+)/);
+        if (pq) qty = qty || +pq[1];
+        if (pu && (isNaN(unit) || unit <= 0)) unit = parsePrice(pu[1]);
+      }
+      name = name.replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
+      const total = parsePrice(t5);
+      // הסכום הכולל הוא המקור האמין: מהסכום מחושב מחיר ליחידה
+      if (!isNaN(total) && total > 0) {
+        if (!qty) qty = isNaN(unit) || unit <= 0 ? 1 : Math.max(1, Math.round(total / unit));
+        unit = Math.round((total / qty) * 100) / 100;
+      }
+      qty = Math.max(1, qty || 1);
+      if (name && !isNaN(unit)) items.push({ tid: 'r' + i + Date.now(), sku, name, price: unit, qty, store });
     });
     if (!items.length) return toast('לא זוהו שורות בפורמט: ברקוד | שם מוצר | מחיר', 'error');
     pending = { store, date, items };
@@ -632,7 +657,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10px] font-bold bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">${esc(it.store)}</span>${badge}${it.sku ? `<span class="text-[10px] text-slate-400 tabular-nums">${esc(it.sku)}</span>` : ''}</div>
           <p class="text-xs font-extrabold truncate mt-1">${esc(it.name)}</p>
-          <p class="text-[11px] text-slate-600 tabular-nums mt-0.5">מחיר ליחידה: <b class="text-slate-900">${money(it.price)}</b>${it.qty > 1 ? ` • <b class="text-indigo-700">כמות בחשבונית: ${it.qty}</b> <span class="text-slate-400">(המאגר נשמר במחיר ליחידה)</span>` : ''}<span class="text-slate-400">${note}</span></p>
+          <p class="text-[11px] text-slate-600 tabular-nums mt-0.5">מחיר ליחידה: <b class="text-slate-900">${money(it.price)}</b>${it.qty > 1 ? ` • כמות: <b class="text-indigo-700">${it.qty}</b> • סה"כ בחשבונית: <b class="text-slate-900">${money(it.price * it.qty)}</b>` : ''}<span class="text-slate-400">${note}</span></p>
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button data-rev="edit" data-tid="${it.tid}" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-600 flex items-center justify-center" title="תקן">✎</button>
